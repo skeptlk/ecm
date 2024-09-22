@@ -1,7 +1,4 @@
 
-
-
-
 with 
 eng_output as (
 	select 
