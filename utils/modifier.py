@@ -1,9 +1,9 @@
 import numpy as np
 import bisect
 
-alt = [4000, 4493, 4587, 4757, 4880, 5000, 5081, 5400]
+rpm_levels = [4000, 4493, 4587, 4757, 4880, 5000, 5081, 5400]
 
-trim_levels = np.array([
+n1_trim_levels = np.array([
   [0,   0,    0,    0,    0,    0,    0,    0],
   [0,  10.6, 10.6, 10.6, 11.6, 13.6, 15.6, 15.6],
   [0,  16.9, 16.9, 16.9, 18.9, 21.9, 26.9, 26.9],
@@ -14,24 +14,24 @@ trim_levels = np.array([
   [0,  45.9, 46.9, 46.9, 52.9, 63.6, 75.9, 75.9]
 ])
 
-def apply_n1_trim(n1: list, n1mod: int):
-  if n1mod < 1 or n1mod > len(trim_levels):
+def apply_n1_trim_(n1: list, n1mod: int):
+  if n1mod < 1 or n1mod > len(n1_trim_levels):
     return n1
 
   n1rpm = n1 * 53.82
   
-  trim = trim_levels[n1mod]
+  trim = n1_trim_levels[n1mod]
 
   def transform(n1rpm: int):
-    closest_i = bisect.bisect_right(alt, n1rpm)
+    closest_i = bisect.bisect_right(rpm_levels, n1rpm)
     
     if closest_i == 0:
       return 0
-    if closest_i == len(alt):
+    if closest_i == len(rpm_levels):
       return trim[-1]
 
-    x0 = alt[closest_i - 1]
-    x1 = alt[closest_i]
+    x0 = rpm_levels[closest_i - 1]
+    x1 = rpm_levels[closest_i]
 
     y0 = trim[closest_i - 1]
     y1 = trim[closest_i]
@@ -43,4 +43,21 @@ def apply_n1_trim(n1: list, n1mod: int):
 
   n1transform = np.vectorize(transform)  
 
-  return (n1rpm + n1transform(n1rpm)) / 53.82
+  return (n1rpm - n1transform(n1rpm)) / 53.82
+
+egt_trim_levels = [0.0, 3.1, 5.3, 7.4, 9.4, 11.1, 13.1, 14.9]
+
+def apply_egt_trim_(egt: np.array, n1mod: float):
+  return egt - egt_trim_levels[n1mod]
+
+def get_n1_mod_by_position(aircraft_id, engine_pos, n1_mod_config):
+  res = n1_mod_config.query('aircraft_id == @aircraft_id and engine_position == @engine_pos')
+  if res.shape[0] == 0:
+    return 0
+  return res.iloc[0]['n1_modifier']
+
+def get_n1_mod_by_engine_id(engine_id, n1_mod_config):
+  res = n1_mod_config.query('engine_id == @engine_id')
+  if res.shape[0] == 0:
+    return 0
+  return res.iloc[0]['n1_modifier']
