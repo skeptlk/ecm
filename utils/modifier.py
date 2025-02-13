@@ -14,11 +14,14 @@ n1_trim_levels = np.array([
   [0,  45.9, 46.9, 46.9, 52.9, 63.6, 75.9, 75.9]
 ])
 
-def apply_n1_trim_(n1: list, n1mod: int):
+def apply_n1_trim(n1: np.ndarray, n1mod: int):
+  """
+  Apply N1 trim to (uncorrected) N1 values (RPM)
+  """
   if n1mod < 1 or n1mod > len(n1_trim_levels):
     return n1
 
-  n1rpm = n1 * 53.82
+  n1rpm = n1
   
   trim = n1_trim_levels[n1mod]
 
@@ -43,11 +46,14 @@ def apply_n1_trim_(n1: list, n1mod: int):
 
   n1transform = np.vectorize(transform)  
 
-  return (n1rpm - n1transform(n1rpm)) / 53.82
+  return n1rpm - n1transform(n1rpm)
 
 egt_trim_levels = [0.0, 3.1, 5.3, 7.4, 9.4, 11.1, 13.1, 14.9]
 
-def apply_egt_trim_(egt: np.array, n1mod: float):
+def apply_egt_trim(egt: np.ndarray, n1mod: float):
+  """
+    Apply N1 trim to (uncorrected) EGT values (degrees Celsium)
+  """
   return egt - egt_trim_levels[n1mod]
 
 def get_n1_mod_by_position(aircraft_id, engine_pos, n1_mod_config):
