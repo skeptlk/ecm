@@ -3,6 +3,7 @@ import bisect
 
 rpm_levels = [4000, 4493, 4587, 4757, 4880, 5000, 5081, 5400]
 
+# FROM PIP s495
 n1_trim_levels = np.array([
   [0,   0,    0,    0,    0,    0,    0,    0],
   [0,  10.6, 10.6, 10.6, 11.6, 13.6, 15.6, 15.6],
@@ -48,6 +49,7 @@ def apply_n1_trim(n1: np.ndarray, n1mod: int):
 
   return n1rpm - n1transform(n1rpm)
 
+# FROM PIP s572
 egt_trim_levels = [0.0, 3.1, 5.3, 7.4, 9.4, 11.1, 13.1, 14.9]
 
 def apply_egt_trim(egt: np.ndarray, n1mod: float):
