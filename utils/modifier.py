@@ -49,23 +49,55 @@ def apply_n1_trim(n1: np.ndarray, n1mod: int):
 
   return n1rpm - n1transform(n1rpm)
 
+
+# reverse n1 trim 
+def untrim(n1: np.ndarray, n1mod: int):
+  """
+  Apply N1 trim to (uncorrected) N1 values (RPM)
+  """
+  if n1mod < 1 or n1mod > len(n1_trim_levels):
+    return n1
+
+  n1rpm = n1
+  
+  trim = n1_trim_levels[n1mod]
+
+  def transform(n1rpm: int):
+    closest_i = bisect.bisect_right(rpm_levels, n1rpm)
+    if closest_i == 0:
+      return 0
+    if closest_i == len(rpm_levels):
+      return trim[-1]
+    return np.interp(n1rpm, rpm_levels, trim)
+
+  n1transform = np.vectorize(transform)  
+
+  return n1rpm + n1transform(n1rpm)
+
+
 # FROM PIP s572
 egt_trim_levels = [0.0, 3.1, 5.3, 7.4, 9.4, 11.1, 13.1, 14.9]
 
-def apply_egt_trim(egt: np.ndarray, n1mod: float):
+def apply_egt_trim(egt: np.ndarray, n1mod: int):
   """
-    Apply N1 trim to (uncorrected) EGT values (degrees Celsium)
+  Apply N1 trim to (uncorrected) EGT values (degrees Celsium)
   """
   return egt - egt_trim_levels[n1mod]
 
 def get_n1_mod_by_position(aircraft_id, engine_pos, n1_mod_config):
+  """
+  Find n1 modifier in config for specific aircraft id and engine position
+  """
   res = n1_mod_config.query('aircraft_id == @aircraft_id and engine_position == @engine_pos')
   if res.shape[0] == 0:
     return 0
-  return res.iloc[0]['n1_modifier']
+  return res.iloc[0].n1_modifier
 
 def get_n1_mod_by_engine_id(engine_id, n1_mod_config):
+  """
+  Find n1 modifier in config for specific aircraft id and engine position
+  """
   res = n1_mod_config.query('engine_id == @engine_id')
   if res.shape[0] == 0:
     return 0
-  return res.iloc[0]['n1_modifier']
+  return res.iloc[0].n1_modifier
