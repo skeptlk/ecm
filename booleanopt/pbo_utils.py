@@ -17,7 +17,8 @@ class PseudoBooleanFunction:
         for vars_set, coeff in self.terms.items():
             product = coeff
             for var in vars_set:
-                product *= assignment.get(var, 0)
+                x = assignment.get(var, 0)
+                product *= x if x != -1 else 0
             result += product
         return result
 
@@ -67,7 +68,7 @@ def reduce_min(f: PseudoBooleanFunction):
     # Choose two elements i and j from S∗ and update
     i, j = k[0], k[1]
 
-    print("Chosen i, j = ", (i, j))
+    # print("Chosen i, j = ", (i, j))
 
     f.add_term(f.terms.get((i, j), 0) + M, (i, j)) 
     f.add_term(3 * M, (m + 1,)) 
@@ -83,7 +84,7 @@ def reduce_min(f: PseudoBooleanFunction):
         c = terms[term]
         f.add_term(0, term)
         new_term = tuple((x for x in term if x != i and x != j)) + (m + 1,)
-        f.add_term(c,  new_term)
+        f.add_term(c, new_term)
 
     m += 1
 
