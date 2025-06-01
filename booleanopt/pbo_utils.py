@@ -66,8 +66,10 @@ class PseudoBooleanFunction:
         return self.find_minmax('max')
 
     def __repr__(self):
-        terms_str = " + ".join(f"{coeff}x{'x'.join(map(str, vars_set))}" 
-                               for vars_set, coeff in self.terms.items())
+        terms_str = " ".join(
+          f"{'+ ' if coeff >= 0 else '- '}{coeff:.3f}x{'x'.join(map(str, vars_set))}" 
+          for vars_set, coeff in self.terms.items()
+        )
         return f"f = {terms_str}"
 
 def reduce_min(f: PseudoBooleanFunction):
