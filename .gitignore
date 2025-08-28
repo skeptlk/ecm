@@ -12,3 +12,4 @@ models/
 build/
 data/pips
 ecm.egg-info
+data/
