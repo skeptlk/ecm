@@ -3,9 +3,13 @@
 *.tsx
 *.bkup
 *.pkl
+*.tar.xz
 
 **/catboost_info/
 **/__pycache__/
 images/
 models/
+build/
+data/pips
+ecm.egg-info
 data/
