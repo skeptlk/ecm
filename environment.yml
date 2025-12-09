@@ -1,0 +1,13 @@
+name: ecm_env
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.0
+  - numpy
+  - pandas
+  - matplotlib
+  - scikit-learn
+  # - pip
+  # - pip:
+  #     - black
+  #     - flake8
