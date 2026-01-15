@@ -1,6 +1,7 @@
 
-from itertools import product
+from itertools import product, combinations
 from multiprocessing import Pool, cpu_count
+from collections import defaultdict
 
 class PseudoBooleanFunction:
     def __init__(self):
@@ -57,7 +58,7 @@ class PseudoBooleanFunction:
                     if compare(value, best_value):
                         best_value, best_assignment = value, assignment
         
-        return best_value, best_assignment
+        return best_value, [v for _, v in sorted(best_assignment.items())]
     
     def find_minimum(self):
         return self.find_minmax('min')
@@ -65,12 +66,81 @@ class PseudoBooleanFunction:
     def find_maximum(self):
         return self.find_minmax('max')
 
+    def is_submodular(self, verbose=False, tol=1e-12):
+        """
+        Check submodularity of the pseudo-Boolean function.
+
+        Submodularity condition:
+            For every unordered pair (i, j),
+            sum of coefficients of all monomials containing both i and j <= 0.
+        """
+
+        # Accumulate pairwise sums
+        pair_sum = defaultdict(float)
+
+        # Also keep track of which terms contribute to each pair
+        pair_terms = defaultdict(list)
+
+        for vars_, coeff in self.terms.items():
+            if len(vars_) < 2:
+                continue
+
+            for i, j in combinations(vars_, 2):
+                pair_sum[(i, j)] += coeff
+                pair_terms[(i, j)].append((vars_, coeff))
+
+        violated = False
+
+        for (i, j), s in pair_sum.items():
+            if s > tol:
+                violated = True
+                if verbose:
+                    print(f"Non-submodular pair ({i}, {j}): sum = {s}")
+                    print("  Contributing terms:")
+                    for vars_, coeff in pair_terms[(i, j)]:
+                        print(f"    coeff={coeff:+g}, vars={vars_}")
+                    print()
+
+        return not violated
+
     def __repr__(self):
         terms_str = " ".join(
-          f"{'+ ' if coeff >= 0 else '- '}{coeff:.3f}x{'x'.join(map(str, vars_set))}" 
+          f"{'+' if coeff >= 0 else ''}{coeff:.3f}{'x' if len(vars_set) > 0 else ''}{'x'.join(map(str, vars_set))}" 
           for vars_set, coeff in self.terms.items()
         )
         return f"f = {terms_str}"
+
+def reduce_cubic(f: PseudoBooleanFunction):
+    next_var = max(max(k) for k in f.terms if k) + 1
+    aux_map = {}
+
+    for vars, coef in list(f.terms.items()):
+        if len(vars) != 3:
+            continue
+
+        x0, x1, x2 = vars
+        pair = (x0, x1)
+
+        if pair not in aux_map:
+            y = next_var
+            next_var += 1
+            aux_map[pair] = y
+
+            M = abs(coef) + 1
+
+            # Rosenberg penalty
+            f.add_term(M, (x0, x1))
+            f.add_term(-2 * M, (x0, y))
+            f.add_term(-2 * M, (x1, y))
+            f.add_term(3 * M, (y,))
+        else:
+            y = aux_map[pair]
+
+        # replace cubic
+        f.remove_term(vars)
+        f.add_term(coef, (y, x2))
+
+    return f
 
 def reduce_min(f: PseudoBooleanFunction):
   M = 1 + sum([abs(v) for v in f.terms.values()])
@@ -106,43 +176,95 @@ def reduce_min(f: PseudoBooleanFunction):
   return f
 
 def quadratization_ishikawa(f: PseudoBooleanFunction):
-  n = max([max(k) if len(k) > 0 else 0 for k in f.terms.keys()]) # max variable index
-  m = n + 1
+    # determine next free variable index
+    max_var = 0
+    for k in f.terms:
+        if k:
+            max_var = max(max_var, max(k))
+    m = max_var + 1
 
-  while True:
-    k = next((x for x in f.terms.keys() if len(x) > 2), -1)
+    while True:
+        # find a higher-order term
+        term = next((k for k in f.terms if len(k) > 2), None)
+        if term is None:
+            break
 
-    if k == -1: 
-      break
+        a = f.terms[term]
+        d = len(term)
 
-    a = f.terms[k]
-    d = len(k)
-    n_d = (d - 1) // 2
+        if a < 0:
+            # one auxiliary variable
+            w = m
+            m += 1
 
-    if a > 0:
-      # add n_d new terms 
-      for i in range(1, n_d + 1):
-        w_i = m
-        m += 1
+            f.add_term(-a * (d - 1), (w,))
+            for x in term:
+                f.add_term(a, (x, w))
 
-        c_id = 1 if (d % 2 == 1 and i == n_d) else 2
+        else:
+            # positive coefficient
+            n_d = (d - 1) // 2
 
-        f.add_term(a * (2 * i * c_id - 1), (w_i,))
-        # add S1
-        for s in range(d):
-          f.add_term(-a * c_id, (k[s], w_i))
-      # add a*S2
-      for i in range(d-1):
-        for j in range(i+1, d):
-          vv = tuple(sorted((k[i], k[j])))
-          f.add_term(a, vv)
-    else:
-      w = m
-      m += 1
-      f.add_term(-a * (d-1), (w,))
-      for s in range(d):
-        f.add_term(a, (k[s], w))
+            # add S2 term once
+            for i in range(d - 1):
+                for j in range(i + 1, d):
+                    f.add_term(a, (term[i], term[j]))
 
-    f.remove_term(k)
+            for i in range(1, n_d + 1):
+                w = m
+                m += 1
 
-  return f
+                c_id = 1 if (d % 2 == 1 and i == n_d) else 2
+
+                f.add_term(a * (2 * i * c_id - 1), (w,))
+                for x in term:
+                    f.add_term(-a * c_id, (x, w))
+
+        f.remove_term(term)
+
+    return f
+
+def quadratization_ishikawa2(f: PseudoBooleanFunction):
+    max_var = 0
+    for k in f.terms:
+        if k:
+            max_var = max(max_var, max(k))
+    m = max_var + 1
+
+    while True:
+        term = next((k for k in f.terms if len(k) > 2), None)
+        if term is None:
+            break
+
+        a = f.terms[term]
+        d = len(term)
+        k = (d - 1) // 2
+
+        if a < 0:
+            w = m
+            m += 1
+
+            f.add_term(-a * (d - 1), (w,))
+            for x in term:
+                f.add_term(a, (x, w))
+        else:
+            # k new terms
+            for j in range(1, k + 1):
+                w = m
+                m += 1
+
+                f.add_term(a * (4 * j - 1), (w,))
+                for x in term:
+                    f.add_term(-a, (x, w))
+
+            ro = 2 * k + 2 - d
+            assert ro == 0 or ro == 1
+
+            if ro == 1:
+                for x in term:
+                    f.add_term(a, (x,))
+                f.add_term(a * (-d + 1), ())
+
+        f.remove_term(term)
+
+    return f
