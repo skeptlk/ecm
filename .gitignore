@@ -1,5 +1,4 @@
 *.csv
-*.xlsx
 *.tsx
 *.bkup
 *.pkl
@@ -13,3 +12,5 @@ build/
 data/pips
 ecm.egg-info
 data/
+
+.DS_Store
