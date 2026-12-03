@@ -72,8 +72,8 @@ def build_dataset(fleet: List[pd.DataFrame], y_cols, meta_cols, features, n_back
 
 
 # Get exponential rolling average with smothing factor alpha
-def smooth(x: pd.Series, alpha=0.5):
-  return pd.Series(x).ewm(alpha=alpha, adjust=False).mean().to_list()
+def smooth(df, alpha=0.5, window_size=15):
+    return df.rolling(window=window_size, min_periods=1, center=False).mean()
 
 
 def plot_predictions(data, acnum, pos, train_i, predicted_test, predicted_train, is_smooth=True, figsize=(14, 7), title=None, alpha=1/10):

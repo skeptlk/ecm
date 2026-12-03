@@ -6,11 +6,13 @@
 
 **/catboost_info/
 **/__pycache__/
+**/lightning_logs/
 images/
 models/
 build/
 data/pips
 ecm.egg-info
-data/
+data/*
+!data/*.dvc
 
 .DS_Store
